@@ -3,31 +3,17 @@ const path = require("node:path");
 
 const WAYPOINTS = { r: 0, o: 1, y: 2, g: 3, b: 4, v: 5 };
 
-const MAX_DIST = {
-  r: ["r", "v", "b", "g", "y", "o"],
-  o: ["o", "r", "v", "b", "g", "y"],
-  y: ["y", "o", "r", "v", "b", "g"],
-  g: ["g", "y", "o", "r", "v", "b"],
-  b: ["b", "g", "y", "o", "r", "v"],
-  v: ["v", "b", "g", "y", "o", "r"],
-};
+// Greedy max-distance order starting from "r": the walk drains the current
+// colour (each repeat costs a full lap of 6), then steps backward to the
+// nearest colour that still has occurrences.
+const GREEDY_ORDER = ["r", "v", "b", "g", "y", "o"];
 
-function readInstructions() {
-  const dataPath = path.join(__dirname, "day2_data");
-  return fs.readFileSync(dataPath, "utf8").trim();
-}
-
+// Forward distance from one waypoint to another; same waypoint = full lap (6).
 function distance(from, to) {
-  let difference = WAYPOINTS[to] - WAYPOINTS[from];
-  if (difference <= 0) {
-    difference += 6;
-  }
-  return difference;
+  return ((WAYPOINTS[to] - WAYPOINTS[from] + 5) % 6) + 1;
 }
 
-function part1() {
-  const instructions = readInstructions();
-
+function part1(instructions) {
   let total = 0;
   let current = "r";
   for (const next of instructions) {
@@ -38,31 +24,31 @@ function part1() {
   console.log(`\nTotal distance traveled: ${total}`);
 }
 
-function part2() {
-  const counts = new Map();
-  for (const ch of readInstructions()) {
-    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+function part2(instructions) {
+  const counts = { r: 0, o: 0, y: 0, g: 0, b: 0, v: 0 };
+  for (const ch of instructions) {
+    counts[ch]++;
   }
 
   let total = 0;
-  let current = "r";
-  while (!isLastInstruction(current, counts)) {
-    for (const destination of MAX_DIST[current]) {
-      if ((counts.get(destination) ?? 0) > 0) {
-        total += distance(current, destination);
-        current = destination;
-        counts.set(destination, counts.get(destination) - 1);
-        break;
-      }
+  let prev = "r";
+  for (const colour of GREEDY_ORDER) {
+    const count = counts[colour];
+    if (count > 0) {
+      total += distance(prev, colour) + (count - 1) * 6;
+      prev = colour;
+      console.log("prev is: ", prev);
     }
   }
 
   console.log(`\nTotal distance traveled: ${total}`);
 }
 
-function isLastInstruction(instruction, counts) {
-  return !MAX_DIST[instruction].some((d) => (counts.get(d) ?? 0) > 0);
+function main() {
+  const dataPath = path.join(__dirname, "day2_data");
+  const instructions = fs.readFileSync(dataPath, "utf8").trim();
+  part1(instructions);
+  part2(instructions);
 }
 
-part1();
-part2();
+main();
