@@ -109,9 +109,10 @@ def locate(target: str, by_point: dict[str, list[Instruction]]) -> Point:
     # Walk down from target towards absolute points, pushing one unresolved input at a
     # time, then unwind: a point whose inputs are all resolved is computed and popped.
     # Pushing one at a time keeps the stack a single chain, so a repeat means a cycle.
+    # (One Point object per name and eq=False, so `in` compares identity; the chain is
+    # short, so scanning it is cheap.)
     start = instruction_for(target, by_point).point
     stack = [start]
-    on_stack = {start.name}
     while stack:
         top = stack[-1]
         if not top.resolved:
@@ -119,14 +120,12 @@ def locate(target: str, by_point: dict[str, list[Instruction]]) -> Point:
             pending = [p for p in ins.points if not p.resolved]
             if pending:
                 nxt = pending[0]
-                if nxt.name in on_stack:
+                if nxt in stack:
                     raise ValueError(f"cycle through {nxt.name}")
                 stack.append(nxt)
-                on_stack.add(nxt.name)
                 continue
             ins.resolve()
         stack.pop()
-        on_stack.discard(top.name)
     return start
 
 

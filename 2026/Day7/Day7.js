@@ -119,25 +119,23 @@ function instructionFor(name, byPoint) {
 // Walk down from target towards absolute points, pushing one unresolved input at a
 // time, then unwind: a point whose inputs are all resolved is computed and popped.
 // Pushing one at a time keeps the stack a single chain, so a repeat means a cycle.
+// (One Point object per name, so includes() compares identity; the chain is short.)
 function locate(target, byPoint) {
   const start = instructionFor(target, byPoint).point;
   const stack = [start];
-  const onStack = new Set([start.name]);
   while (stack.length) {
     const top = stack.at(-1);
     if (!top.resolved) {
       const ins = instructionFor(top.name, byPoint);
       const next = ins.points.find((p) => !p.resolved);
       if (next) {
-        if (onStack.has(next.name)) throw new Error(`cycle through ${next.name}`);
+        if (stack.includes(next)) throw new Error(`cycle through ${next.name}`);
         stack.push(next);
-        onStack.add(next.name);
         continue;
       }
       ins.resolve();
     }
     stack.pop();
-    onStack.delete(top.name);
   }
   return start;
 }
