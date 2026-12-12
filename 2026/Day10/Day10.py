@@ -1,3 +1,5 @@
+import heapq
+from collections import deque
 from pathlib import Path
 
 
@@ -57,10 +59,6 @@ def minInstructions(region: list[str]) -> int:
 
 def minInstructionsPart2(region: list[str]) -> int:
     start = tuple((r, c) for r, row in enumerate(region) for c, ch in enumerate(row) if ch == "@")
-    #print(f"Robots: {robots}")
-    seen = {start}
-    robots = [start]
-    total_instructions = -1
 
     def move(pos: tuple, dr: int, dc: int) -> tuple:
         r,c = pos
@@ -68,22 +66,49 @@ def minInstructionsPart2(region: list[str]) -> int:
         if 0 <= nr < len(region) and 0 <= nc < len(region[0]) and region[nr][nc] != "#":
             return (nr, nc)
         return pos
-    
-    while robots:
-        total_instructions += 1
-        for _ in range(len(robots)):
-            tup = robots.pop(0)
 
-            if all(region[r][c] == "S" for r, c in tup):
-                return total_instructions
-        
+    # dist[i][cell] = fewest moves from cell to a shelter, in robot i's maze
+    dist = []
+    for robot in start:
+        maze, stack = {robot}, [robot]
+        while stack:
+            p = stack.pop()
             for dr, dc in dirs:
-                new_tup = tuple(move(pos, dr, dc) for pos in tup)
-                if new_tup not in seen:
-                    robots.append(new_tup)
-                    seen.add(new_tup) 
-    #print(f"Total Instructions: {total_instructions}")
-    return total_instructions
+                n = move(p, dr, dc)
+                if n not in maze:
+                    maze.add(n)
+                    stack.append(n)
+        d = {p: 0 for p in maze if region[p[0]][p[1]] == "S"}
+        queue = deque(d)
+        while queue:
+            p = queue.popleft()
+            for dr, dc in dirs:
+                n = move(p, dr, dc)
+                if n not in d:
+                    d[n] = d[p] + 1
+                    queue.append(n)
+        dist.append(d)
+
+    # One instruction moves each robot at most one cell, so the slowest robot's
+    # distance is a lower bound on the instructions still needed (A* heuristic).
+    def h(tup: tuple) -> int:
+        return max(dist[i][pos] for i, pos in enumerate(tup))
+
+    best = {start: 0}
+    heap = [(h(start), 0, start)]
+    while heap:
+        _, neg_steps, tup = heapq.heappop(heap)
+        steps = -neg_steps
+        if steps > best[tup]:
+            continue  # stale entry
+        if h(tup) == 0:  # every robot is on a shelter
+            return steps
+        for dr, dc in dirs:
+            new_tup = tuple(move(pos, dr, dc) for pos in tup)
+            if steps + 1 < best.get(new_tup, float("inf")):
+                best[new_tup] = steps + 1
+                heapq.heappush(heap, (steps + 1 + h(new_tup), -(steps + 1), new_tup))
+    raise ValueError("robots can never all be in shelters at the same time")
 
 def part2(data: list[list[str]]) -> None:
     product = 1
